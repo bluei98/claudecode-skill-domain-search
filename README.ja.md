@@ -1,139 +1,186 @@
-[English](README.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · [简体中文](README.zh.md)
+# 🌐 domain-search
 
-# domain-search — ブランド名 & ドメインファインダー
+> ブランド / サービス説明を入力すると、ネーミング候補を生成し、複数の TLD でドメインの空き状況を一度に確認する Claude Code スキル。創業者・インディーハッカー・ネーミング中のすべての人のために。
 
-ブランド/サイトの説明を入力すると、ブランド名を提案し、whois でドメインの可用性をリアルタイムにチェックします。
+<p align="left">
+  <a href="README.md"><img alt="English" src="https://img.shields.io/badge/lang-English-blue.svg"></a>
+  <a href="README.ko.md"><img alt="한국어" src="https://img.shields.io/badge/lang-한국어-red.svg"></a>
+  <a href="README.ja.md"><img alt="日本語" src="https://img.shields.io/badge/lang-日本語-green.svg"></a>
+  <a href="README.zh.md"><img alt="简体中文" src="https://img.shields.io/badge/lang-简体中文-yellow.svg"></a>
+</p>
 
-SKILL.md のトリガー(`ドメイン検索`、`ブランド名`、`ドメイン探して` など)にマッチすると自動実行され、`/domain-search` スラッシュコマンドから直接呼び出すこともできます。英語(`domain search`、`brand name`、`find domain`)、韓国語(`도메인 검색`、`브랜드 네임`、`도메인 찾아줘`)、中国語簡体字(`域名搜索`、`品牌名`、`找域名`)のトリガーにも対応しています。
+<p align="left">
+  <img alt="License" src="https://img.shields.io/badge/license-MIT-blue.svg">
+  <img alt="Bash" src="https://img.shields.io/badge/bash-5.0%2B-4EAA25.svg">
+  <img alt="whois" src="https://img.shields.io/badge/backend-whois%20%2B%20RDAP-orange.svg">
+  <img alt="Claude Code" src="https://img.shields.io/badge/Claude%20Code-skill-D97757.svg">
+</p>
+
+---
+
+## なぜ作ったのか
+
+ネーミングのループ:ブレスト → whois を開く — 待つ — もう 1 つ whois — 待つ — `.com` 取られてる — 名前変更 → 繰り返し。**このスキルはそのループをコマンド 1 行に圧縮**し、すぐ使えるランキング済みのショートリストを返します。
+
+```
+"AI 翻訳サービス"
+           ↓
+   [ ブランド名生成 · 候補 10 件 ]
+           ↓
+   nexora · lingui · phraya · kinto · ...
+           ↓
+   whois · .com · .co.kr · .kr · .co.jp · .jp
+           ↓
+   ✅ nexora.com     ❌ lingui.com
+   ✅ lingui.io      ✅ phraya.com
+           ↓
+   TOP 3 推奨 · 9 点満点スコアリング
+```
+
+## 主な機能
+
+- 🏷️ **ネーミングスタイル 5 種** — short / compound / creative / descriptive / mixed
+- 🔍 **リアルタイム whois** — デフォルト 5 TLD (`.com .co.kr .kr .co.jp .jp`) + カスタム TLD 追加
+- 📊 **9 点満点スコアリング** — `.com` 空き状況・長さ・発音・意味・商標衝突リスクでランキング
+- 🔁 **Round-2 自動発動** — 第 1 ラウンドで `.com` 取得可能な名前が 2 件以下なら、`creative` スタイルで自動再生成
+- 🌏 **多言語対応** — 入出力とも英/韓/日/中に対応
+- ✉️ **メール送信** *(オプション)* — Gmail MCP 経由で HTML メール下書き + ワンクリック送信リンク
+- 💰 **AI コスト見積もり** — 実行ごとに推定 API コストを報告
+- 🛡️ **Rate-limit フレンドリー** — whois クエリ間 1 秒、自動バックオフ、`.app` / `.dev` は DNS フォールバック
 
 ## クイックスタート
 
+```bash
+# 自然言語トリガー
+AI 翻訳サービスのドメインを探して
+
+# スラッシュコマンド + フラグ
+/domain-search フリーランス マッチング プラットフォーム --style short --tld io,dev --count 15
+
+# メール送信
+/domain-search SaaS マーケットプレイス --email user@gmail.com
 ```
-# 自動トリガー(自然言語)
-AI翻訳サービスのドメインを探して
-ペット健康管理アプリのブランド名を作って --email user@gmail.com
 
-# スラッシュコマンド
-/domain-search フリーランサーマッチングプラットフォーム --style short --tld io,dev --count 15
+## インストール
+
+ディレクトリ単位で配布されます:
+
+```
+~/.claude/skills/domain-search/
 ```
 
-## オプション
+または git サブモジュールとして接続。唯一の前提条件は `whois`:
 
-| フラグ | 説明 | デフォルト |
-|--------|------|-----------|
-| `--style <type>` | ネーミングスタイル | `mixed` |
-| `--count <n>` | 提案する名前の数 | `10` |
-| `--tld <list>` | 追加 TLD(カンマ区切り) | — |
-| `--lang <ko\|en\|both>` | ネーミング言語 | `en` |
-| `--email <address>` | 結果をメール送信 | — |
+```bash
+# Debian/Ubuntu
+sudo apt install whois
 
-### ネーミングスタイル
+# macOS (通常プリインストール済み)
+brew install whois
+```
 
-| スタイル | 特徴 | 例 |
-|---------|------|-----|
-| `short` | 4〜6 文字、インパクト重視 | Uber, Zoom, Bolt |
-| `compound` | 2 単語の組み合わせ | YouTube, PayPal |
-| `creative` | 造語・変形 | Spotify, Flickr |
-| `descriptive` | サービスを直接表現 | Booking, Indeed |
-| `mixed` | 全スタイルのミックス(デフォルト) | — |
+`--email` を使う場合、Claude Code に Gmail MCP 連携が必要です。初回実行時にセットアップ手順が表示されます。
+
+## トリガー
+
+`/domain-search` · `ドメイン検索` · `ブランド名` · `ドメイン探して`
+
+## フラグ
+
+| フラグ | デフォルト | 説明 |
+|--------|------------|------|
+| `<description>` | — | (必須) ブランド・サービスの説明 |
+| `--style <type>` | `mixed` | `short` / `compound` / `creative` / `descriptive` / `mixed` |
+| `--count <n>` | `10` | 生成する候補数 |
+| `--tld <list>` | — | 追加 TLD (カンマ区切り、デフォルトに追加) |
+| `--lang <ko\|en\|both>` | `en` | ネーミング言語 |
+| `--locale <en\|ko\|ja\|zh>` | 自動検出 | 出力ラベル言語 (`--lang` とは独立) |
+| `--email <address>` | — | Gmail 下書きとして結果送信 |
 
 ### デフォルト TLD
 
-`.com`, `.co.kr`, `.kr`, `.co.jp`, `.jp`
+`.com · .co.kr · .kr · .co.jp · .jp` — `--tld` で拡張・変更可能。
 
-`--tld io,dev,ai` で追加可能。
+## ネーミングスタイル
+
+| スタイル | 特徴 | 例 |
+|---------|------|----|
+| `short` | 4–6 文字、インパクト | Uber · Zoom · Bolt |
+| `compound` | 2 単語の組み合わせ | YouTube · PayPal |
+| `creative` | 造語・綴りの変形 | Spotify · Flickr |
+| `descriptive` | サービスを直接表現 | Booking · Indeed |
+| `mixed` *(デフォルト)* | 全スタイル混合 | — |
 
 ## パイプライン
 
 ```
-Phase 1: 要件分析         📋  ブランド説明 → 業種 / ターゲット / トーン分析
-Phase 2: 名前生成         🏷️  スタイル別にブランド名を生成
-Phase 3: ドメインチェック  🔍  whois によるリアルタイム可用性チェック
-Phase 4: 結果 & 推奨       🏆  表 + TOP 3(9 点満点スコアリング)
-Phase 5: メール送信       ✉️  (--email 指定時)HTML メール下書き生成
-Phase 6: AI コスト推定     💰  同じ作業を API で行った場合の推定コスト
+Phase 1  📋  要件分析 — 業種 / ターゲット / トーン / キーワード
+Phase 2  🏷️  スタイル別ブランド名生成
+Phase 3  🔍  全 TLD リアルタイム whois チェック
+Phase 4  🏆  スコア算定 + TOP 3 推奨
+Phase 5  ✉️  (--email) HTML メール下書き
+Phase 6  💰  AI コスト要約
 ```
 
-### Round 2 自動トリガー
+### Round 2 自動発動
 
-1 回目の結果で `.com` が利用可能な名前が 2 個以下の場合、自動的に `creative` スタイルで 2 回目の提案を生成します。
+第 1 ラウンドで **`.com` 取得可能な名前が 2 件以下** の場合、`creative` スタイルで第 2 ラウンドが自動実行されます。
 
-## メール(`--email`)
-
-Gmail MCP 連携が必要です。未設定の場合は連携案内を表示して中断します。
-
-```bash
-/domain-search SaaS マーケットプレイス --email user@gmail.com
-```
-
-メールに含まれる内容:
-- 1 回目 / 2 回目の提案テーブル(HTML, ✅/❌ 可視化)
-- TOP 3 ハイライトカード
-- AI コスト推定サマリー
-
-> Gmail MCP には `send_draft` ツールがないため、下書き作成後にワンクリック送信リンクを提供します。
-
-## AI コストトラッキング
-
-すべての実行で「同じ作業を API で行ったら」を基準に推定コストを算出します。
-
-| シナリオ | 推定コスト(Sonnet 基準) |
-|---------|:-----------------------:|
-| デフォルト(Round 1) | ~$0.06 |
-| Round 2 含む | ~$0.08 |
-| Round 2 + Email | ~$0.14 |
-
-## スコアリング(9 点満点)
+## スコアリング (9 点満点)
 
 | 項目 | 点数 |
 |------|:----:|
-| `.com` 利用可能 | +3 |
-| 主要 TLD 2 個以上利用可能 | +2 |
-| 名前の長さ 7 文字以下 | +1 |
-| 発音のしやすさ | +1 |
-| 意味の明確さ | +1 |
+| `.com` 取得可能 | +3 |
+| 主要 TLD 2 つ以上取得可能 | +2 |
+| 名前 7 文字以下 | +1 |
+| 発音しやすい | +1 |
+| 意味が明確 | +1 |
 | 商標衝突リスク低 | +1 |
 
-## ファイル構成
+## AI コスト見積もり
 
-```
-domain-search/
-├── SKILL.md                              # 実行ロジック(6 フェーズ)
-├── README.md                             # 英語(デフォルト)
-├── README.ko.md                          # 韓国語
-├── README.ja.md                          # 日本語(このファイル)
-├── README.zh.md                          # 中国語(簡体字)
-├── references/
-│   ├── naming-strategies.md              # ネーミング戦略 5 種の詳細
-│   ├── whois-patterns.md                 # TLD 別 whois パーシングパターン
-│   └── ai-cost-reference.md              # AI モデル別トークン単価
-├── assets/templates/
-│   ├── results-table.md                  # 結果出力テンプレート
-│   └── email-template.md                 # HTML メールテンプレート
-└── scripts/
-    └── check-domain.sh                   # whois チェックスクリプト
-```
+各実行の最後に「同じ作業を API 経由でした場合のコスト見積もり」が表示されます:
 
-## 例
+| シナリオ | 見積もり (Sonnet 基準) |
+|---------|:-------------:|
+| デフォルト (Round 1) | ~$0.06 |
+| Round 2 含む | ~$0.08 |
+| Round 2 + メール | ~$0.14 |
 
-```
-# 韓国語発音ベースのネーミング
-韓国の伝統料理デリバリーアプリのドメインを探して --lang ko
+## ヒント
 
-# 短い名前のみ、追加 TLD
-クラウド IDE のブランド名を作って --style short --tld io,dev --count 20
+> 💡 `--lang ko --locale en` の組み合わせは、韓国語発音ベースのネーミングを英語ラベルで提示。韓国市場向けブランドを海外投資家にピッチするときに便利。
+>
+> 💡 競争の激しいカテゴリでは `--style creative --count 20` で造語候補を増やしましょう。`.com` 取得確率 ↑
+>
+> 💡 `.app` / `.dev` の whois サーバーは不安定 — スキルは DNS フォールバックで推定し `✅*` で表示します (whois 未確認、DNS 推定)。
 
-# 結果をメールで
-ゲームストリーミングプラットフォームのドメインを探して --email team@company.com --style compound
-```
+## 制約
 
-## 制限事項
+- whois のレート制限: クエリあたり 1 秒、5 クエリごとに +2 秒。実行時間 ≈ `count × TLD 数 × 1.2 秒`
+- `.app` / `.dev` DNS フォールバックはベストエフォート推定 (保証なし)
+- Gmail MCP に `send_draft` ツールがないため自動送信不可 — 下書き + ワンクリックリンク提供
+- レジストラ別の価格比較は未対応
 
-- whois 問い合わせはレート制限(1 秒間隔、5 件ごとに 2 秒追加待機)
-- `.app`、`.dev` は whois サーバー接続不可時に DNS フォールバック(✅\* で表示)
-- メール自動送信は不可(Gmail MCP の制約)— 下書き + ワンクリック送信リンクを提供
-- ドメイン価格比較は非対応(レジストラーごとに異なる)
+## ロードマップ
+
+- [ ] SNS ハンドル同時チェック (Instagram · X · Threads · TikTok · YouTube)
+- [ ] レジストラ価格比較 (Namecheap · Cloudflare · Gabia)
+- [ ] TLD プリセット (`--preset startup|global|korea|japan|web3`)
+- [ ] RDAP メインパス移行 (より高速・JSON ネイティブ)
+- [ ] 商標プリチェック (USPTO · KIPRIS)
+- [ ] `logo-maker` スキル連携 — TOP 3 のロゴプレビュー
 
 ## ライセンス
 
-MIT
+[MIT](LICENSE) © Haru
+
+## 作者
+
+**Haru** — メイカーやライターのためのツールを作っています。
+
+- 🧵 Threads · [@life.of.haru](https://www.threads.net/@life.of.haru)
+- 📷 Instagram · [@life.of.haru](https://www.instagram.com/life.of.haru)
+- ✍️ ブログ · [harulogs.com](https://harulogs.com/ja)
+
+このスキルが時間の節約になったら、リポジトリへの ⭐ をいただけると嬉しいです。

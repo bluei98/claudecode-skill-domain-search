@@ -1,139 +1,186 @@
-[English](README.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · [简体中文](README.zh.md)
+# 🌐 domain-search
 
-# domain-search — Brand Name & Domain Finder
+> Generate brand-name suggestions and check domain availability across multiple TLDs in one shot. A Claude Code skill for founders, indie hackers, and anyone naming a project.
 
-Give it a brand/site description and it will generate brand name suggestions and check domain availability in real time via whois.
+<p align="left">
+  <a href="README.md"><img alt="English" src="https://img.shields.io/badge/lang-English-blue.svg"></a>
+  <a href="README.ko.md"><img alt="한국어" src="https://img.shields.io/badge/lang-한국어-red.svg"></a>
+  <a href="README.ja.md"><img alt="日本語" src="https://img.shields.io/badge/lang-日本語-green.svg"></a>
+  <a href="README.zh.md"><img alt="简体中文" src="https://img.shields.io/badge/lang-简体中文-yellow.svg"></a>
+</p>
 
-The skill auto-executes when SKILL.md triggers match (e.g., `domain search`, `brand name`, `find domain`), or you can call it explicitly with the `/domain-search` slash command. Triggers are also available in Korean (`도메인 검색`, `브랜드 네임`, `도메인 찾아줘`), Japanese (`ドメイン検索`, `ブランド名`, `ドメイン探して`), and Simplified Chinese (`域名搜索`, `品牌名`, `找域名`).
+<p align="left">
+  <img alt="License" src="https://img.shields.io/badge/license-MIT-blue.svg">
+  <img alt="Bash" src="https://img.shields.io/badge/bash-5.0%2B-4EAA25.svg">
+  <img alt="whois" src="https://img.shields.io/badge/backend-whois%20%2B%20RDAP-orange.svg">
+  <img alt="Claude Code" src="https://img.shields.io/badge/Claude%20Code-skill-D97757.svg">
+</p>
 
-## Quick Start
+---
+
+## Why
+
+Every founder hits the same loop: brainstorm → open whois — wait — open another whois — wait — realize the `.com` is gone — rename — repeat. **This skill collapses that loop into a single command** and gives you a ranked shortlist you can actually use.
 
 ```
-# Auto-trigger (natural language)
+"AI translation for creators"
+           ↓
+   [ brand-name generator · 10 candidates ]
+           ↓
+   nexora · lingui · phraya · kinto · ...
+           ↓
+   whois · .com · .co.kr · .kr · .co.jp · .jp
+           ↓
+   ✅ nexora.com     ❌ lingui.com
+   ✅ lingui.io      ✅ phraya.com
+           ↓
+   TOP 3 recommended · 9-point scoring
+```
+
+## Features
+
+- 🏷️ **5 naming styles** — short / compound / creative / descriptive / mixed
+- 🔍 **Real-time whois** — 5 default TLDs (`.com .co.kr .kr .co.jp .jp`) + custom TLDs
+- 📊 **9-point scoring** — ranks candidates by `.com` availability, length, pronunciation, meaning, trademark risk
+- 🔁 **Auto Round-2** — if Round-1 produces ≤2 `.com`-available names, automatically regenerates with `creative` style
+- 🌏 **Multilingual** — input and output in English / Korean / Japanese / Chinese
+- ✉️ **Email delivery** *(optional)* — HTML email draft via Gmail MCP + one-click send link
+- 💰 **AI cost tracking** — estimated API cost reported per run
+- 🛡️ **Rate-limit friendly** — 1s delay between whois queries, auto backoff, DNS fallback for `.app` / `.dev`
+
+## Quick start
+
+```bash
+# Natural-language trigger
 Find a domain for an AI-based translation service
-Brand name for a pet health-care app --email user@gmail.com
 
-# Slash command
-/domain-search Freelancer matching platform --style short --tld io,dev --count 15
+# Explicit slash command with flags
+/domain-search freelancer matching platform --style short --tld io,dev --count 15
+
+# With email delivery
+/domain-search SaaS marketplace --email user@gmail.com
 ```
 
-## Options
+## Install
 
-| Flag | Description | Default |
-|------|-------------|---------|
-| `--style <type>` | Naming style | `mixed` |
-| `--count <n>` | Number of suggestions | `10` |
-| `--tld <list>` | Extra TLDs (comma-separated) | — |
-| `--lang <ko\|en\|both>` | Naming language | `en` |
-| `--email <address>` | Send results by email | — |
+The skill ships as a directory. Drop it at:
 
-### Naming Styles
+```
+~/.claude/skills/domain-search/
+```
 
-| Style | Traits | Examples |
-|-------|--------|----------|
-| `short` | 4–6 chars, punchy | Uber, Zoom, Bolt |
-| `compound` | Two-word combo | YouTube, PayPal |
-| `creative` | Coined / altered | Spotify, Flickr |
-| `descriptive` | Directly describes the service | Booking, Indeed |
-| `mixed` | Blend of all styles (default) | — |
+Or wire it as a git submodule. Only prerequisite: `whois` on your PATH.
+
+```bash
+# Debian/Ubuntu
+sudo apt install whois
+
+# macOS (usually pre-installed)
+brew install whois
+```
+
+For `--email`, Gmail MCP must be configured in Claude Code. The skill prints setup instructions on first use.
+
+## Triggers
+
+`/domain-search` · `domain search` · `brand name` · `find domain`
+
+## Flags
+
+| Flag | Default | Description |
+|------|---------|-------------|
+| `<description>` | — | (required) Brief describing the brand / service |
+| `--style <type>` | `mixed` | `short` / `compound` / `creative` / `descriptive` / `mixed` |
+| `--count <n>` | `10` | Number of candidates to generate |
+| `--tld <list>` | — | Extra TLDs, comma-separated (added to defaults) |
+| `--lang <ko\|en\|both>` | `en` | Naming language for the candidates |
+| `--locale <en\|ko\|ja\|zh>` | auto-detect | Output label language (separate from `--lang`) |
+| `--email <address>` | — | Send the result as an HTML email draft via Gmail |
 
 ### Default TLDs
 
-`.com`, `.co.kr`, `.kr`, `.co.jp`, `.jp`
+`.com · .co.kr · .kr · .co.jp · .jp` — override or extend with `--tld`.
 
-Add more with `--tld io,dev,ai`.
+## Naming styles
+
+| Style | Traits | Examples |
+|-------|--------|----------|
+| `short` | 4–6 chars, punchy | Uber · Zoom · Bolt |
+| `compound` | Two-word combo | YouTube · PayPal |
+| `creative` | Coined / altered spelling | Spotify · Flickr |
+| `descriptive` | Directly describes the service | Booking · Indeed |
+| `mixed` *(default)* | Blend of all styles | — |
 
 ## Pipeline
 
 ```
-Phase 1: Requirements analysis  📋  Description → industry / audience / tone
-Phase 2: Name generation        🏷️  Generate brand names per style
-Phase 3: Domain check           🔍  Real-time whois availability check
-Phase 4: Results & ranking      🏆  Table + TOP 3 (9-point scoring)
-Phase 5: Email dispatch         ✉️  (--email) Generate HTML email draft
-Phase 6: AI cost estimate       💰  Estimated API cost if done via API
+Phase 1  📋  Requirements — industry / audience / tone / keywords
+Phase 2  🏷️  Generate brand names per style
+Phase 3  🔍  Real-time whois across all TLDs
+Phase 4  🏆  Score + TOP 3 recommendations
+Phase 5  ✉️  (--email) HTML email draft
+Phase 6  💰  AI cost summary
 ```
 
 ### Round 2 auto-trigger
 
-If Round 1 yields 2 or fewer `.com`-available names, a second round automatically runs with the `creative` style.
+If Round 1 yields **≤2 `.com`-available names**, a second round runs automatically with `creative` style to find coined alternatives.
 
-## Email (`--email`)
+## Scoring (max 9)
 
-Requires Gmail MCP integration. If not set up, the skill prints setup instructions and stops.
-
-```bash
-/domain-search SaaS marketplace --email user@gmail.com
-```
-
-The email includes:
-- Round 1 / Round 2 suggestion tables (HTML, ✅/❌ visuals)
-- TOP 3 highlight cards
-- AI cost estimate summary
-
-> Gmail MCP has no `send_draft` tool, so the skill creates a draft and provides a one-click send link.
-
-## AI Cost Tracking
-
-Every run reports the estimated API cost "if the same work were done via API".
-
-| Scenario | Estimated cost (Sonnet) |
-|----------|:-----------------------:|
-| Default (Round 1) | ~$0.06 |
-| Round 2 included | ~$0.08 |
-| Round 2 + Email | ~$0.14 |
-
-## Scoring (9 points max)
-
-| Item | Points |
-|------|:------:|
+| Criterion | Points |
+|-----------|:------:|
 | `.com` available | +3 |
 | 2+ primary TLDs available | +2 |
-| Name length ≤ 7 chars | +1 |
+| Length ≤ 7 chars | +1 |
 | Easy pronunciation | +1 |
 | Clear meaning | +1 |
-| Low trademark conflict risk | +1 |
+| Low trademark-conflict risk | +1 |
 
-## File Structure
+## AI cost estimate
 
-```
-domain-search/
-├── SKILL.md                              # Execution logic (6 phases)
-├── README.md                             # This file (English)
-├── README.ko.md                          # Korean
-├── README.ja.md                          # Japanese
-├── README.zh.md                          # Simplified Chinese
-├── references/
-│   ├── naming-strategies.md              # 5 naming strategies in detail
-│   ├── whois-patterns.md                 # whois parsing patterns per TLD
-│   └── ai-cost-reference.md              # Token pricing per AI model
-├── assets/templates/
-│   ├── results-table.md                  # Results output template
-│   └── email-template.md                 # HTML email template
-└── scripts/
-    └── check-domain.sh                   # whois check script
-```
+Every run ends with an "estimated cost if the same work were done via API":
 
-## Examples
+| Scenario | Estimated (Sonnet) |
+|----------|:------------------:|
+| Default (Round 1) | ~$0.06 |
+| Round 2 included | ~$0.08 |
+| Round 2 + email | ~$0.14 |
 
-```
-# Korean pronunciation-based naming
-Find a domain for a Korean traditional food delivery app --lang ko
+## Tips
 
-# Short names only, extra TLDs
-Brand name for a cloud IDE --style short --tld io,dev --count 20
-
-# Send results by email
-Find a domain for a game streaming platform --email team@company.com --style compound
-```
+> 💡 Mix `--lang ko --locale en` to get Korean-pronunciation names with English labels — useful for Korean-market brands pitching to international investors.
+>
+> 💡 For crowded categories, pass `--style creative --count 20` to get more coined-word options (higher `.com` availability).
+>
+> 💡 `.app` / `.dev` whois servers are unreliable — the skill falls back to DNS and marks results with ✅\* when availability is inferred from DNS, not confirmed via whois.
 
 ## Limitations
 
-- whois lookups are rate-limited (1s interval, +2s every 5 queries)
-- `.app` / `.dev` fall back to DNS when the whois server is unreachable (marked ✅\*)
-- Emails are not sent automatically (Gmail MCP limitation) — drafts + one-click send link provided
-- No domain price comparison (varies per registrar)
+- whois is rate-limited (1s per query, +2s every 5). Runtime ≈ `count × tlds × 1.2s`
+- `.app` / `.dev` DNS fallback is a best-effort signal, not a guarantee
+- Gmail MCP doesn't expose `send_draft` — the skill creates a draft and gives a one-click send URL
+- No registrar-price comparison (varies per registrar)
+
+## Roadmap
+
+- [ ] SNS handle availability (Instagram · X · Threads · TikTok · YouTube)
+- [ ] Registrar price comparison (Namecheap · Cloudflare · Gabia)
+- [ ] TLD presets (`--preset startup|global|korea|japan|web3`)
+- [ ] RDAP primary path (faster, JSON-native, modern)
+- [ ] Trademark pre-check (USPTO · KIPRIS)
+- [ ] `logo-maker` skill hand-off for TOP 3 previews
 
 ## License
 
-MIT
+[MIT](LICENSE) © Haru
+
+## Author
+
+Built by **Haru** — building tools for makers and writers.
+
+- 🧵 Threads · [@life.of.haru](https://www.threads.net/@life.of.haru)
+- 📷 Instagram · [@life.of.haru](https://www.instagram.com/life.of.haru)
+- ✍️ Blog · [harulogs.com](https://harulogs.com/en)
+
+If this skill saved you time, a ⭐ on the repo means a lot.
